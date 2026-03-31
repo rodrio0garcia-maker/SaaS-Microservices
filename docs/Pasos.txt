@@ -1,0 +1,27 @@
+1. POST /api/subscriptions
+La API: Recibe la solicitud de suscripción.
+
+El Cambio: Implementamos la Atomicidad. El código guarda la suscripción en tu tabla de Subscriptions Y guarda el mensaje de evento en la tabla OutboxMessage dentro de la misma transacción de base de datos.
+
+El Beneficio: Si la base de datos falla al guardar la suscripción, tampoco se guarda el mensaje en el Outbox. Nunca mandás un mail de bienvenida si la suscripción no existe.
+
+2. RabbitMQ Caído (Simulación)
+El Caos: Apagamos el Docker de RabbitMQ.
+
+El Cambio: Tu API no se "entera" de que RabbitMQ no está. Sigue respondiendo 200 OK.
+
+El Beneficio: La API no se cuelga ni tira error 500. El mensaje está seguro, "secuestrado" en la tabla OutboxMessage de SQL Server.
+
+3. Quartz.NET y el Despacho Automático
+La Magia: Instalamos y configuramos Quartz.
+
+El Cambio: Quartz es un "reloj interno" en la API que, cada 10 segundos, le pregunta a SQL Server: "¿Hay mensajes en el Outbox?".
+
+El Beneficio: En cuanto prendimos el Docker de RabbitMQ, en el siguiente "barrido", Quartz detectó el mensaje y lo despachó automáticamente hacia la cola SubscriptionCreated. No tuvimos que reiniciar nada.
+
+4. Notification.Service (El Worker)
+El Consumo: Tu Worker está "escuchando" esa cola.
+
+El Cambio: MassTransit en el Worker recibe el mensaje e invoca a tu SubscriptionCreatedConsumer.
+
+El Beneficio: Viste el mensaje en la consola del Worker. ¡La comunicación asíncrona está funcionando!
